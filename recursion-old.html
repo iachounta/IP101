@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion, step by step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear, patient lecturer at the whiteboard — classroom-ready, no gimmicks
+   IDEA: a scientific plate of a running program: code, call stack and call tree side by side
+   PICTURE: the live stepper itself — highlighted line, frames dropping onto the stack, tree growing
+   COLOUR and TYPE: white ground, ink; prussian = winding down, carmine = unwinding; Literata + JetBrains Mono
+   LAYOUT: modest title, controls + narration, then code | stack | tree; notes and questions below */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mute:light-dark(#5b6270,#9aa3b2);
+--line:light-dark(#dfe3ea,#29303b);--panel:light-dark(#f5f7fa,#151a21);
+--blue:light-dark(#0b4f8a,#79b2ec);--blueb:light-dark(#e6eef7,#16273a);
+--red:light-dark(#c1121f,#ff7a80);--redb:light-dark(#fbeaeb,#3a1a1d);
+--gold:light-dark(#8a5a00,#e8c06a);--goldb:light-dark(#fbf3e0,#332a14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button,.chip{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.warn[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.nbox{display:flex;align-items:center;gap:6px;margin-left:auto}
+.nbox button{width:44px;padding:0;font-size:20px}
+.nbox output{font-family:"JetBrains Mono",monospace;min-width:5.5em;text-align:center}
+.play{background:var(--blue);color:#fff;border-color:var(--blue);min-width:96px}
+input[type=range]{accent-color:var(--blue);height:44px}
+#scrub{flex:1 1 220px}
+.speed{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
+.narr{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:10px;background:var(--panel);border-left:5px solid var(--blue);margin-bottom:16px;min-height:84px}
+.narr p{margin:0;font-size:18px;line-height:1.45}
+.badge{flex:none;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--blueb);color:var(--blue);white-space:nowrap}
+.narr[data-p=up]{border-color:var(--red)}.narr[data-p=up] .badge{background:var(--redb);color:var(--red)}
+.narr[data-p=base]{border-color:var(--gold)}.narr[data-p=base] .badge{background:var(--goldb);color:var(--gold)}
+.narr[data-p=error]{border-color:var(--red)}.narr[data-p=error] .badge{background:var(--red);color:#fff}
+.narr[data-p=done] .badge,.narr[data-p=start] .badge{background:var(--line);color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tree{grid-column:1/-1}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.panel h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.panel h2 span{color:var(--mute);font-weight:400}
+ol.code{list-style:none;margin:0;padding:0;font-family:"JetBrains Mono",monospace;font-size:14px;overflow-x:auto}
+ol.code li{display:flex;white-space:pre;border-radius:5px;padding:2px 0;border-left:4px solid transparent}
+ol.code li i{font-style:normal;color:var(--mute);width:2.4em;text-align:right;padding-right:10px;flex:none;user-select:none}
+ol.code li.paused{background:var(--panel);border-left-color:var(--line)}
+ol.code li.cur{background:var(--blueb);border-left-color:var(--blue);font-weight:600}
+.p-up ol.code li.cur,.p-error ol.code li.cur{background:var(--redb);border-left-color:var(--red)}
+.p-base ol.code li.cur{background:var(--goldb);border-left-color:var(--gold)}
+.cm{color:var(--mute)}.kw{color:var(--blue)}.st{color:var(--gold)}
+.con{margin-top:14px;background:#10131a;color:#e8ebf0;border-radius:8px;padding:10px 12px;font-family:"JetBrains Mono",monospace;font-size:13.5px;min-height:70px}
+.con b{display:block;color:#8a93a3;font-weight:400;font-size:12px;margin-bottom:4px}
+.con div.err{color:#ff7a80}
+.stack{display:flex;flex-direction:column;gap:8px}
+.frame{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--panel);transition:border-color .2s}
+.frame.active{border-color:var(--blue);background:var(--blueb)}
+.frame.returning{border-color:var(--red);background:var(--redb)}
+.frame.new{animation:drop .35s ease-out}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+.fh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.fh code{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.fh span{font-size:13px;color:var(--mute)}
+.vars{font-size:13.5px;margin-top:2px}.vars code{margin-right:12px}
+.note{font-size:13.5px;color:var(--mute);margin-top:2px}
+.ret{font-size:14px;color:var(--red);font-weight:600;margin-top:3px}
+.floor{text-align:center;font-size:13px;color:var(--mute);border-top:3px double var(--line);padding-top:6px}
+.empty{color:var(--mute);font-size:14px;padding:14px 0;text-align:center}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:8px}
+.notes h3{font-size:20px;margin:0 0 8px;font-weight:600}
+.notes ul{padding-left:1.1em;margin:0}.notes li{margin-bottom:6px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.small{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.frame.new{animation:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Recursion, one call at a time</h1>
+  <p class="lede">A recursive function solves a problem by calling itself on a smaller version of it. Step through the code and watch each call get its own frame on the call stack, reach the base case, and hand its answer back up.</p>
+
+  <div class="bar">
+    <div class="chips" id="chips" role="group" aria-label="Example"></div>
+    <div class="nbox"><span class="small" id="nlabel">n</span>
+      <button id="nminus" aria-label="Decrease">−</button><output id="nval">4</output><button id="nplus" aria-label="Increase">+</button></div>
+  </div>
+  <div class="bar">
+    <button id="reset" aria-label="Back to start">⏮ Start</button>
+    <button id="back" aria-label="Previous step">◀ Back</button>
+    <button id="play" class="play">▶ Play</button>
+    <button id="next" aria-label="Next step">Next ▶</button>
+    <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+    <span class="small mono" id="count"></span>
+    <label class="speed">Speed <input type="range" id="speed" min="0.5" max="3" step="0.5" value="1"></label>
+  </div>
+
+  <div class="narr" id="narr"><span class="badge" id="badge"></span><p id="msg"></p></div>
+
+  <div class="grid" id="grid">
+    <section class="panel"><h2>Code <span>Python</span></h2><ol class="code" id="code"></ol>
+      <div class="con"><b>Output</b><div id="out"></div></div></section>
+    <section class="panel"><h2>Call stack <span id="depth"></span></h2><div class="stack" id="stack"></div></section>
+    <section class="panel tree"><h2>Call tree <span id="tcount"></span></h2><div class="fig" id="fig"><svg id="svg" role="img" aria-label="Tree of recursive calls"></svg></div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>running</span><span><i style="border:2px solid var(--blue)"></i>paused, waiting</span><span><i style="border:2px solid var(--red)"></i>finished, with result</span></div></section>
+  </div>
+  <p class="small">Keyboard: ← → to step, space to play or pause.</p>
+</main>
+
+<section class="band">
+  <div class="notes">
+    <div><h3>The two parts of every recursive function</h3><ul>
+      <li><b>Base case:</b> a situation simple enough to answer directly, with no further call. It is what stops the recursion.</li>
+      <li><b>Recursive case:</b> the function calls itself on a <em>smaller</em> input, so every chain of calls moves towards the base case.</li></ul></div>
+    <div><h3>What the call stack does</h3><ul>
+      <li>Each call gets its own frame with its own local variables: the <code>n</code> in one frame is not the <code>n</code> in another.</li>
+      <li><b>Winding down:</b> frames pile up while each call waits for the one it made.</li>
+      <li><b>Unwinding:</b> after the base case, results return one frame at a time and each paused line finishes.</li></ul></div>
+    <div id="qs"></div>
+  </div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DATA=[3,1,4,1,5,9];
+const lst=a=>'['+a.join(', ')+']';
+const EX={
+ factorial:{name:'Factorial',min:0,max:6,def:4,nl:'n',
+  code:n=>['def factorial(n):','    if n == 0:              # base case','        return 1','    return n * factorial(n - 1)   # recursive case','',`print(factorial(${n}))`],
+  run(A,n){
+   const f=n=>{A.enter(`factorial(${n})`,{n});
+    A.snap(1,`Call factorial(${n}). Python pushes a new frame onto the stack, with its own private n = ${n}.`,'down');
+    if(n===0){A.snap(2,`Is n == 0? Yes: this is the base case. The answer is known without another call.`,'base');
+     A.ret(1,3,`factorial(0) returns 1. Its frame is popped off the stack, and the unwinding begins.`,'base');return 1}
+    A.snap(2,`Is n == 0? No, n is ${n}, so we are in the recursive case.`,'down');
+    A.note(`waiting for factorial(${n-1})`,4);
+    A.snap(4,`To work out ${n} * factorial(${n-1}), Python must first call factorial(${n-1}). This frame pauses in the middle of line 4.`,'down');
+    const r=f(n-1);A.note(`${n} * ${r} = ${n*r}`,4);
+    A.snap(4,`Back in factorial(${n}). The call gave ${r}, so the paused line can finish: ${n} * ${r} = ${n*r}.`,'up');
+    A.ret(n*r,4,`factorial(${n}) returns ${n*r} to its caller and its frame is popped.`);return n*r};
+   const r=f(n);A.print(r);return `factorial(${n}) = ${r}. Every frame has been popped: the stack is empty again and print shows the result.`},
+  qs:[['How many frames are on the stack at the deepest point for factorial(4)? And for factorial(n)?','5 frames (n = 4, 3, 2, 1, 0). In general n + 1.'],
+      ['Suppose line 2 said if n == 1: and you call factorial(0). What happens?','factorial(0) calls factorial(−1), then −2, … The base case is never reached, so Python raises RecursionError.'],
+      ['Which multiplication is actually computed first?','1 * 1 (inside factorial(1)), right after the base case returns. The multiplications happen while unwinding, from the smallest n up.']]},
+ multiply:{name:'Multiplication',min:0,max:6,def:4,nl:'b (a = 3)',
+  code:b=>['def multiply(a, b):','    if b == 0:              # base case','        return 0','    return a + multiply(a, b - 1)   # recursive case','',`print(multiply(3, ${b}))`],
+  run(A,b){const a=3;
+   const f=b=>{A.enter(`multiply(${a}, ${b})`,{a,b},`m(${a},${b})`);
+    A.snap(1,`Call multiply(${a}, ${b}). A new frame holds its own a = ${a} and b = ${b}.`,'down');
+    if(b===0){A.snap(2,`Is b == 0? Yes: base case. Anything times 0 is 0, so no further call is needed.`,'base');
+     A.ret(0,3,`multiply(${a}, 0) returns 0. Now the waiting frames can finish.`,'base');return 0}
+    A.snap(2,`Is b == 0? No, b is ${b}. Idea: ${a} × ${b} is the same as ${a} + ${a} × ${b-1}.`,'down');
+    A.note(`${a} + waiting for multiply(${a}, ${b-1})`,4);
+    A.snap(4,`To work out ${a} + multiply(${a}, ${b-1}), Python first calls multiply(${a}, ${b-1}). Only b shrinks; a stays the same.`,'down');
+    const r=f(b-1);A.note(`${a} + ${r} = ${a+r}`,4);
+    A.snap(4,`Back in multiply(${a}, ${b}). The call gave ${r}, so ${a} + ${r} = ${a+r}.`,'up');
+    A.ret(a+r,4,`multiply(${a}, ${b}) returns ${a+r}.`);return a+r};
+   const r=f(b);A.print(r);return `multiply(3, ${b}) = ${r}: multiplication done as ${b} repeated addition${b===1?'':'s'} of 3, one per call.`},
+  qs:[['How many frames are on the stack at the deepest point for multiply(3, 4)?','5 frames (b = 4, 3, 2, 1, 0). In general b + 1.'],
+      ['What happens if you call multiply(3, -2)?','b goes −2, −3, −4, … and never equals 0, so Python raises RecursionError. A guard such as if b <= 0: return 0 stops it but gives the wrong answer for negatives; handling them properly needs e.g. return -multiply(a, -b).'],
+      ['multiply(2, 50) and multiply(50, 2) give the same result. Which one makes fewer calls, and why?','multiply(50, 2): only 3 calls, because the number of calls depends on b alone. multiply(2, 50) needs 51 calls. Swapping so the smaller number is b saves work.']]},
+ total:{name:'Sum of a list',min:0,max:6,def:3,nl:'list length',
+  code:n=>['def total(nums):','    if not nums:            # base case: empty list','        return 0','    return nums[0] + total(nums[1:])','',`print(total(${lst(DATA.slice(0,n))}))`],
+  run(A,n){
+   const f=a=>{const L=lst(a);A.enter(`total(${L})`,{nums:L});
+    A.snap(1,`Call total(${L}). A new frame holds this list as nums.`,'down');
+    if(!a.length){A.snap(2,`Is the list empty? Yes: base case. The sum of no numbers is 0.`,'base');
+     A.ret(0,3,`total([]) returns 0. Now the waiting frames can finish.`,'base');return 0}
+    A.snap(2,`Is the list empty? No, it has ${a.length} item${a.length>1?'s':''}.`,'down');
+    const rest=lst(a.slice(1));A.note(`${a[0]} + waiting for total(${rest})`,4);
+    A.snap(4,`Keep the first item (${a[0]}) and ask total to add up the rest, ${rest}: a list one item shorter.`,'down');
+    const r=f(a.slice(1));const s=a[0]+r;A.note(`${a[0]} + ${r} = ${s}`,4);
+    A.snap(4,`Back in total(${L}). The rest adds up to ${r}, so ${a[0]} + ${r} = ${s}.`,'up');
+    A.ret(s,4,`total(${L}) returns ${s}.`);return s};
+   const r=f(DATA.slice(0,n));A.print(r);return `The sum is ${r}. Each call handled exactly one number; the empty list stopped the chain.`},
+  qs:[['Which expression makes the problem smaller on each call?','nums[1:] — a slice without the first element, so the list gets one shorter each time.'],
+      ['Change the base case to if len(nums) == 1: return nums[0]. Does total still work for every list?','It works for non-empty lists, but total([]) now fails with IndexError: the empty list is no longer handled.']]},
+ countdown:{name:'Countdown',min:1,max:5,def:3,nl:'n',
+  code:n=>['def countdown(n):','    if n == 0:              # base case','        print("Liftoff!")','        return','    print(n)','    countdown(n - 1)','',`countdown(${n})`],
+  run(A,n){
+   const f=n=>{A.enter(`countdown(${n})`,{n});
+    A.snap(1,`Call countdown(${n}). New frame, n = ${n}.`,'down');
+    if(n===0){A.snap(2,`Is n == 0? Yes: base case.`,'base');A.print('Liftoff!');
+     A.snap(3,`Print "Liftoff!".`,'base');A.ret('None',4,`return with no value: countdown(0) gives back None.`,'base');return}
+    A.snap(2,`Is n == 0? No, n is ${n}.`,'down');A.print(n);
+    A.snap(5,`Print ${n}. Notice: the printing happens on the way down, before the recursive call.`,'down');
+    A.note(`waiting for countdown(${n-1})`,6);
+    A.snap(6,`Call countdown(${n-1}). This frame pauses at line 6.`,'down');
+    f(n-1);A.note('nothing left to do',6);
+    A.snap(6,`Back in countdown(${n}). There is no code after the call, so this frame is finished.`,'up');
+    A.ret('None',6,`countdown(${n}) returns None and is popped.`)};
+   f(n);return `Done. All output appeared while winding down; unwinding just cleared the stack.`},
+  qs:[['Swap lines 5 and 6, so print(n) comes after the recursive call. Predict the output for countdown(3).','Liftoff! 1 2 3 — each number is printed while unwinding, so the order reverses.'],
+      ['This function never uses a return value. Why does it still need a base case?','Without it, the calls never stop: the base case is what ends the recursion, not the return value.']]},
+ fib:{name:'Fibonacci',min:1,max:5,def:4,nl:'n',
+  code:n=>['def fib(n):','    if n <= 1:              # base case','        return n','    return fib(n - 1) + fib(n - 2)','',`print(fib(${n}))`],
+  run(A,n){
+   const f=n=>{A.enter(`fib(${n})`,{n},`f(${n})`);
+    A.snap(1,`Call fib(${n}).`,'down');
+    if(n<=1){A.snap(2,`Is n <= 1? Yes: base case, the answer is n itself.`,'base');
+     A.ret(n,3,`fib(${n}) returns ${n}.`,'base');return n}
+    A.snap(2,`Is n <= 1? No. This call needs two smaller results.`,'down');
+    A.note(`waiting for fib(${n-1})`,4);
+    A.snap(4,`First, call fib(${n-1}). Python evaluates the left side of + first.`,'down');
+    const a=f(n-1);A.note(`${a} + waiting for fib(${n-2})`,4);
+    A.snap(4,`Back in fib(${n}): fib(${n-1}) = ${a}. Now the right side: call fib(${n-2}). This is a second branch of the tree.`,'down');
+    const b=f(n-2);A.note(`${a} + ${b} = ${a+b}`,4);
+    A.snap(4,`Back in fib(${n}) with both results: ${a} + ${b} = ${a+b}.`,'up');
+    A.ret(a+b,4,`fib(${n}) returns ${a+b}.`);return a+b};
+   const r=f(n);A.print(r);return `fib(${n}) = ${r}. The stack never got deeper than ${n} frames, but the tree shows ${A.count()} calls in total.`},
+  qs:[['For fib(5), how many times is fib(1) called? Count the leaves in the tree.','5 times (and fib(0) 3 times). The same small problems are solved again and again.'],
+      ['Why is fib(30) slow with this version?','It makes 2,692,537 calls. Each call branches into two, so the work grows roughly exponentially. Storing results (memoisation) fixes this.'],
+      ['Is the stack depth the same as the number of calls?','No. Depth is the longest path in the tree (n frames); the number of calls is the whole tree.']]},
+ broken:{name:'Missing base case',min:1,max:5,def:3,nl:'n',warn:true,
+  code:n=>['def factorial(n):','    # oops: no base case!','    return n * factorial(n - 1)','',`print(factorial(${n}))`],
+  run(A,n){
+   const CAP=8;
+   const f=n=>{if(A.depth()>=CAP)throw 'deep';A.enter(`factorial(${n})`,{n});
+    A.snap(1,`Call factorial(${n}). New frame, n = ${n}.`,'down');
+    A.note(`waiting for factorial(${n-1})`,3);
+    A.snap(3,`There is no check to stop on, so it goes straight to calling factorial(${n-1})${n<=0?' — n is already below zero and still shrinking':''}.`,'down');
+    f(n-1)};
+   try{f(n)}catch(e){A.print('RecursionError: maximum recursion depth exceeded',true);
+    A.snap(3,`The stack keeps growing and nothing ever returns. Python stops at about 1000 frames and raises RecursionError (this animation stops at ${CAP}).`,'error');return null}},
+  qs:[['Which two lines would you add to fix this function?','if n == 0: and return 1, placed before the recursive return.'],
+      ['Python stops after about 1000 frames. Where does that number come from?','It is the default recursion limit: import sys; sys.getrecursionlimit() returns 1000.']]}
+};
+
+function record(ex,n){
+ const steps=[],stack=[],nodes=[],out=[];
+ const A={
+  snap:(line,msg,phase)=>steps.push({line,msg,phase,stack:stack.map(f=>({...f,vars:{...f.vars}})),nodes:nodes.map(x=>({...x})),out:out.map(o=>({...o}))}),
+  enter(label,vars,short){const pid=stack.length?stack.at(-1).id:null;if(pid!==null)nodes[pid].state='waiting';
+   const id=nodes.length;nodes.push({id,parent:pid,label:short||label,state:'active',ret:null});
+   stack.push({id,label,vars,note:'',at:null,ret:null})},
+  note(t,line){const f=stack.at(-1);f.note=t;f.at=line},
+  ret(v,line,msg,phase='up'){const f=stack.at(-1);f.ret=v;nodes[f.id].state='done';nodes[f.id].ret=v;
+   A.snap(line,msg,phase);stack.pop();if(stack.length)nodes[stack.at(-1).id].state='active'},
+  print:(t,err)=>out.push({t:String(t),err:!!err}),
+  depth:()=>stack.length,count:()=>nodes.length};
+ const L=ex.code(n).length;
+ A.snap(L,`The program starts at the last line, which makes the first call. The stack is empty for now.`,'start');
+ const fin=ex.run(A,n);
+ if(fin)A.snap(L,fin,'done');
+ return steps;
+}
+
+const $=id=>document.getElementById(id);
+let key='factorial',n=4,steps=[],i=0,timer=null,lastIds=new Set(),lay=null;
+const BADGE={start:'Start',down:'Winding down ↓',base:'Base case',up:'Unwinding ↑',error:'Error',done:'Done'};
+
+function layout(nodes){const kids={};nodes.forEach(x=>{if(x.parent!==null)(kids[x.parent]??=[]).push(x.id)});
+ let c=0,maxD=0;const pos={};
+ const go=(id,d)=>{maxD=Math.max(maxD,d);const k=kids[id]||[];
+  if(!k.length)pos[id]={x:c++,d};else{k.forEach(ch=>go(ch,d+1));pos[id]={x:(pos[k[0]].x+pos[k.at(-1)].x)/2,d}}};
+ if(nodes.length)go(0,0);return{pos,cols:Math.max(c,1),depth:maxD+1}}
+
+function build(){
+ const ex=EX[key];steps=record(ex,n);lay=layout(steps.at(-1).nodes);
+ $('chips').innerHTML=Object.entries(EX).map(([k,e])=>`<button class="chip${e.warn?' warn':''}" data-k="${k}" aria-pressed="${k===key}">${e.name}</button>`).join('');
+ $('nlabel').textContent=ex.nl;$('nval').textContent=n;
+ $('nminus').disabled=n<=ex.min;$('nplus').disabled=n>=ex.max;
+ $('scrub').max=steps.length-1;
+ $('qs').innerHTML=`<h3>Questions for students</h3><ul>${ex.qs.map(q=>`<li>${esc(q[0])}</li>`).join('')}</ul>
+  <details><summary>Answers (instructor)</summary><ul>${ex.qs.map(q=>`<li>${esc(q[1])}</li>`).join('')}</ul></details>`;
+ lastIds=new Set();go(0);
+}
+
+function hl(s){let h=esc(s);const ci=h.indexOf('#');let cm='';if(ci>=0){cm=`<span class="cm">${h.slice(ci)}</span>`;h=h.slice(0,ci)}
+ h=h.replace(/(&quot;.*?&quot;)/g,'<span class="st">$1</span>').replace(/\b(def|if|return|not|print)\b/g,'<span class="kw">$1</span>');return h+cm}
+
+function go(k){
+ i=Math.max(0,Math.min(steps.length-1,k));const s=steps[i],ex=EX[key];
+ $('grid').className='grid p-'+s.phase;
+ const pausedLines=new Set(s.stack.slice(0,-1).map(f=>f.at));
+ $('code').innerHTML=ex.code(n).map((l,j)=>`<li class="${j+1===s.line?'cur':pausedLines.has(j+1)?'paused':''}"><i>${j+1}</i><span>${hl(l)||' '}</span></li>`).join('');
+ $('out').innerHTML=s.out.map(o=>`<div class="${o.err?'err':''}">${esc(o.t)}</div>`).join('');
+ $('narr').dataset.p=s.phase;$('badge').textContent=BADGE[s.phase];$('msg').textContent=s.msg;
+ $('scrub').value=i;$('count').textContent=`${i+1} / ${steps.length}`;
+ $('depth').textContent=`${s.stack.length} frame${s.stack.length===1?'':'s'}`;
+ const top=s.stack.length-1;
+ const cards=s.stack.map((f,j)=>{const isTop=j===top;const cls=isTop?(f.ret!==null?'returning':'active'):'paused';
+  const st=isTop?(f.ret!==null?'returning':`running · line ${s.line}`):`paused · line ${f.at}`;
+  return `<div class="frame ${cls}${lastIds.has(f.id)?'':' new'}"><div class="fh"><code>${esc(f.label)}</code><span>${st}</span></div>
+   <div class="vars">${Object.entries(f.vars).map(([k,v])=>`<code>${esc(k)} = ${esc(v)}</code>`).join('')}</div>
+   ${f.note&&f.ret===null?`<div class="note">${esc(f.note)}</div>`:''}${f.ret!==null?`<div class="ret">returns ${esc(f.ret)}</div>`:''}</div>`}).reverse();
+ $('stack').innerHTML=(cards.length?cards.join(''):'<div class="empty">Empty: no function is running</div>')+'<div class="floor">bottom of stack · main program</div>';
+ lastIds=new Set(s.stack.map(f=>f.id));
+ $('tcount').textContent=`${s.nodes.length} call${s.nodes.length===1?'':'s'} so far`;
+ $('back').disabled=i===0;$('next').disabled=i===steps.length-1;
+ draw();
+}
+
+const svg=$('svg');
+function draw(){if(!steps.length)return;const s=steps[i],W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ const {pos,cols,depth}=lay,pad=10,colW=(W-2*pad)/cols,rowH=Math.min(68,(H-50)/Math.max(depth-1,1)||68);
+ const fs=colW<52?11:13,cw=fs*0.62;
+ const P=id=>({x:pad+(pos[id].x+.5)*colW,y:24+pos[id].d*rowH});
+ let e='',v='';
+ for(const nd of s.nodes){const p=P(nd.id);
+  if(nd.parent!==null){const q=P(nd.parent);const hot=nd.state==='active';
+   e+=`<line x1="${q.x}" y1="${q.y+13}" x2="${p.x}" y2="${p.y-13}" stroke="${hot?'var(--blue)':'var(--line)'}" stroke-width="${hot?2.5:1.5}"/>`}
+  const w=nd.label.length*cw+14;
+  const fill=nd.state==='active'?'var(--blue)':'var(--bg)',stroke=nd.state==='done'?'var(--red)':'var(--blue)',tc=nd.state==='active'?'#fff':'var(--ink)';
+  v+=`<rect x="${p.x-w/2}" y="${p.y-13}" width="${w}" height="26" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+   <text x="${p.x}" y="${p.y+4.5}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${fs}" fill="${tc}">${esc(nd.label)}</text>`;
+  if(nd.state==='done')v+=`<text x="${p.x}" y="${p.y+29}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${fs}" font-weight="600" fill="var(--red)">→ ${esc(nd.ret)}</text>`}
+ svg.innerHTML=s.nodes.length?e+v:`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">The tree grows as calls are made</text>`}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
+function play(){if(timer)return stop();if(i>=steps.length-1)go(0);$('play').textContent='❚❚ Pause';
+ timer=setInterval(()=>{if(i>=steps.length-1)return stop();go(i+1)},1300/ +$('speed').value)}
+$('play').onclick=play;$('next').onclick=()=>{stop();go(i+1)};$('back').onclick=()=>{stop();go(i-1)};$('reset').onclick=()=>{stop();go(0)};
+$('scrub').oninput=e=>{stop();go(+e.target.value)};
+$('speed').oninput=()=>{if(timer){stop();play()}};
+$('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;stop();key=b.dataset.k;n=EX[key].def;build()};
+$('nminus').onclick=()=>{stop();n=Math.max(EX[key].min,n-1);build()};
+$('nplus').onclick=()=>{stop();n=Math.min(EX[key].max,n+1);build()};
+document.addEventListener('keydown',e=>{if(e.target.matches('input,button')&&e.key===' ')return;
+ if(e.key==='ArrowRight'){stop();go(i+1)}else if(e.key==='ArrowLeft'){stop();go(i-1)}else if(e.key===' '){e.preventDefault();play()}});
+build();
+}
+</script>
+</body>
+</html>
