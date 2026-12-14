@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe reader code simulator</title>
+<meta name="claude:search" content="An interactive step-by-step simulator for a beginner Python exercise that reads recipes and fridge contents from text files and finds which meals can be cooked. Students step forward and back through the program while a flowchart node, the current code line, the input file line, the variables and the printed output update together. It works like a visual debugger or Python Tutor-style trace, and the input files can be edited.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#5b6670,#9fb0ba);--pan:light-dark(#e3ecf0,#1a2830);--dec:light-dark(#d3e3ec,#20394a);--line:light-dark(#c9d6dd,#2c4250);--acc:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#7fb6d1);--hi:light-dark(#fde3e1,#4a1c1a);--edge:light-dark(#6d7f8a,#7d93a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{font-size:.9em;background:var(--pan);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h2{font-size:19px;margin-bottom:10px}
+button,select,input,textarea{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);padding:22px 0 18px}
+.tab{display:inline-block;background:var(--acc);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;border-radius:3px;margin-bottom:12px}
+header h1{font-size:clamp(30px,4.5vw,46px)}
+header p{margin:10px 0 0;color:var(--mut);max-width:70ch}
+</style>
+<header><div class="wrap">
+  <span class="tab">IP101 · Files and lists</span>
+  <h1>What happens when the recipe code runs</h1>
+  <p>Step through the program one action at a time. The flowchart, the code line, the file line, the variables and the output all move together. Use the arrow keys or the buttons.</p>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0}
+.ctl button{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;font-weight:500}
+.ctl button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.ctl button:focus-visible,.ph:focus-visible,summary:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.ctl label{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px}
+.ctl input[type=range]{width:110px;accent-color:var(--acc)}
+.cnt{margin-left:auto;color:var(--mut);font-size:14px}
+.phs{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
+.ph{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer;font-size:14px}
+.ph.on{background:var(--sl);border-color:var(--sl);color:#fff}
+.ex{background:var(--pan);border-left:4px solid var(--acc);padding:14px 18px;margin:16px 0;font-size:17px;min-height:64px}
+@media(min-width:900px){.bar{position:sticky}}
+@media(max-width:899px){.bar{position:static}}
+</style>
+<div class="bar"><div class="wrap">
+  <div class="ctl">
+    <button id="back" aria-label="Previous step">← Back</button>
+    <button id="next" class="main" aria-label="Next step">Next →</button>
+    <button id="play">Play</button>
+    <button id="reset">Reset</button>
+    <label for="spd">Speed <input id="spd" type="range" min="1" max="5" value="3"></label>
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="phs" id="phs"></div>
+</div></div>
+
+<div class="wrap">
+  <div class="ex" id="ex" aria-live="polite"></div>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px}
+#fc svg{width:100%;height:auto;display:block}
+#fc .n rect,#fc .n polygon{fill:var(--pan);stroke:var(--edge);stroke-width:1}
+#fc .n.d polygon{fill:var(--dec)}
+#fc .n text{fill:var(--ink);font:12.5px "JetBrains Mono",monospace;text-anchor:middle;dominant-baseline:central}
+#fc .n.on rect,#fc .n.on polygon{fill:var(--acc);stroke:var(--acc)}
+#fc .n.on text{fill:#fff;font-weight:600}
+#fc .e{fill:none;stroke:var(--edge);stroke-width:1.4}
+#fc .lb{fill:var(--mut);font:12px Inter,sans-serif}
+.code{max-height:620px;overflow:auto;font-size:13px;line-height:1.7;border-radius:6px;background:var(--pan);padding:8px 0;position:relative}
+.code div{display:flex;white-space:pre;padding-right:12px}
+.code .no{width:34px;flex:none;text-align:right;padding-right:12px;color:var(--mut);user-select:none}
+.code .on{background:var(--hi);box-shadow:inset 4px 0 var(--acc)}
+.code .on .no{color:var(--acc);font-weight:600}
+</style>
+<div class="wrap grid">
+  <section class="card"><h2 id="fct">Flowchart</h2><div id="fc"></div></section>
+  <section class="card"><h2>Code</h2><div class="code mono" id="code"></div></section>
+</div>
+
+<style>
+.data{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin-top:20px}
+.file{font-size:13px;line-height:1.7;background:var(--pan);border-radius:6px;padding:6px 0;max-height:340px;overflow:auto}
+.file div{display:flex;white-space:pre;padding-right:10px}
+.file .no{width:30px;flex:none;text-align:right;padding-right:10px;color:var(--mut)}
+.file .em{color:var(--mut);font-style:italic;font-family:Inter,sans-serif}
+.file .nl{color:var(--mut)}
+.file .on{background:var(--hi);box-shadow:inset 4px 0 var(--acc)}
+.file.act{outline:2px solid var(--sl)}
+.vars{width:100%;border-collapse:collapse;font-size:13px}
+.vars td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.vars td:first-child{font-weight:600;white-space:nowrap;padding-right:10px}
+.vars pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px}
+.vars tr.ch td{background:var(--hi)}
+.vars tr.ch td:first-child{color:var(--acc)}
+.out{background:#121212;color:#e8eef1;border-radius:6px;padding:12px;min-height:120px;font-size:13px;white-space:pre-wrap;margin:0}
+.hint{color:var(--mut);font-size:13px;margin:8px 0 0}
+</style>
+<div class="wrap data">
+  <section class="card"><h2>recipes_A.txt</h2><div class="file mono" id="fr"></div></section>
+  <section class="card"><h2>fridge_A.txt</h2><div class="file mono" id="ff"></div></section>
+  <section class="card"><h2>Variables</h2><table class="vars mono" id="vars"></table><p class="hint">Red rows changed in this step.</p></section>
+  <section class="card"><h2>Output</h2><pre class="out" id="out"></pre></section>
+</div>
+
+<style>
+details{margin:24px 0 40px;border:1px solid var(--line);border-radius:8px;padding:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.eds{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:12px}
+.eds label{font-weight:500;font-size:14px}
+textarea{width:100%;min-height:260px;font:14px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--pan);color:var(--ink);margin-top:6px}
+.apply{min-height:44px;padding:0 18px;border-radius:6px;border:0;background:var(--acc);color:#fff;font-weight:600;cursor:pointer;margin-top:12px}
+.note{color:var(--mut);font-size:13px}
+</style>
+<div class="wrap">
+  <details>
+    <summary>Change the input files</summary>
+    <p class="note">The sample files are made up for this demo. Edit them, or paste the real ones, and press Apply. Try adding a second empty line between two recipes, a blank line at the end of the file, or "BUTTER" in capitals.</p>
+    <div class="eds">
+      <label>recipes_A.txt<textarea id="tr" spellcheck="false"></textarea></label>
+      <label>fridge_A.txt<textarea id="tf" spellcheck="false"></textarea></label>
+    </div>
+    <button class="apply" id="apply">Apply and restart</button>
+  </details>
+</div>
+
+<script>
+{
+const CODE=String.raw`recipes = []
+recipe_ingredients = []
+current_recipe = ""
+with open("recipes_A.txt", "r") as recipe_file:
+    for line in recipe_file:
+        line = line.strip()
+        if line == "":
+            if current_recipe != "":
+                recipes.append([current_recipe, recipe_ingredients])
+                current_recipe = ""
+                recipe_ingredients = []
+        else:
+            if current_recipe == "":
+                current_recipe = line
+            else:
+                recipe_ingredients.append(line.lower())
+if current_recipe != "":
+    recipes.append([current_recipe, recipe_ingredients])
+
+fridge_ingredients = []
+with open("fridge_A.txt", "r") as fridge:
+    for line in fridge:
+        line = line.strip().lower()
+        if line != "":
+            fridge_ingredients.append(line)
+
+cookable = []
+for recipe in recipes:
+    recipe_name = recipe[0]
+    recipe_ingredient = recipe[1]
+    can_cook = True
+    for ingredient in recipe_ingredient:
+        if ingredient not in fridge_ingredients:
+            can_cook = False
+    if can_cook:
+        cookable.append(recipe_name)
+
+print("With your current fridge contents, you can cook the following meals:")
+for meal in cookable:
+    print(meal)`.split('\n');
+
+const R0="Pasta with ketchup\nPasta\nKetchup\n\nFried egg with bacon on toast\nSalt\nEggs\nBacon\nToast\nButter\n\nTomato Soup\nTomatoes\nOnion\nSalt\n\nHamburger\nBun\nBeef\nKetchup\nOnion";
+const F0="Pasta\n  Eggs \nTOMATOES\nOnion\nSalt\nBun\nBeef\nKetchup";
+
+const HEAD="With your current fridge contents, you can cook the following meals:";
+const PH=["","1 · Read the recipes","2 · Read the fridge","3 · Check and print"];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const py=v=>typeof v==='string'?"'"+v.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/'/g,"\\'")+"'":typeof v==='boolean'?(v?'True':'False'):Array.isArray(v)?'['+v.map(py).join(', ')+']':String(v);
+const pyv=v=>Array.isArray(v)&&v.length&&Array.isArray(v[0])?'[\n  '+v.map(py).join(',\n  ')+'\n]':py(v);
+const cd=s=>'<code>'+esc(s)+'</code>';
+const splitLines=t=>t.replace(/\r\n?/g,'\n').match(/[^\n]*\n|[^\n]+$/g)||[];
+
+function build(rT,fT){
+  const T=[],V={},out=[];
+  const snap=(ph,node,ln,text,file,fl)=>T.push({ph,node,ln:[].concat(ln),text,file,fl,vars:JSON.parse(JSON.stringify(V)),out:out.slice()});
+  V.recipes=[];V.recipe_ingredients=[];V.current_recipe='';
+  snap(1,'start',[1,2,3],'Three variables start empty: '+cd('recipes')+' will collect finished recipes. '+cd('current_recipe')+' and '+cd('recipe_ingredients')+' hold the recipe that is being built right now.',null,-1);
+  const rl=splitLines(rT);
+  rl.forEach((raw,i)=>{
+    V.line=raw;
+    snap(1,'more',[4,5],'The loop reads line '+(i+1)+' of the file. It still has its line break at the end: '+cd(py(raw))+'.','r',i);
+    V.line=raw.trim();
+    snap(1,'strip',6,cd('.strip()')+' removes spaces and the line break. Now '+cd('line')+' is '+cd(py(V.line))+'.','r',i);
+    if(V.line===''){
+      snap(1,'empty',7,'Is the line empty? <b>Yes.</b> An empty line means a recipe block has ended.','r',i);
+      if(V.current_recipe!==''){
+        snap(1,'hasName',8,'Is a recipe being built? <b>Yes:</b> '+cd(py(V.current_recipe))+'. So it is finished and can be saved.','r',i);
+        V.recipes.push([V.current_recipe,V.recipe_ingredients]);V.current_recipe='';V.recipe_ingredients=[];
+        snap(1,'save',[9,10,11],'The name and ingredients go into '+cd('recipes')+' together, as <b>one</b> list '+cd('[name, ingredients]')+'. Then both variables are reset so the next recipe starts fresh. '+cd('recipes')+' now holds '+V.recipes.length+'.','r',i);
+      } else snap(1,'hasName',8,'Is a recipe being built? <b>No.</b> This is an extra empty line, so there is nothing to save. Back to the loop.','r',i);
+    } else {
+      snap(1,'empty',7,'Is the line empty? <b>No.</b> So it is either a recipe name or an ingredient.','r',i);
+      if(V.current_recipe===''){
+        snap(1,'noName',[12,13],'Is '+cd('current_recipe')+' still empty? <b>Yes.</b> Then this is the first line of a block: the recipe <b>name</b>.','r',i);
+        V.current_recipe=V.line;
+        snap(1,'setName',14,'The name is stored as it is, without '+cd('.lower()')+', so it keeps its capital letters: '+cd(py(V.line))+'.','r',i);
+      } else {
+        snap(1,'noName',[12,13],'Is '+cd('current_recipe')+' still empty? <b>No,</b> we already have a name. So this line is an <b>ingredient</b>.','r',i);
+        V.recipe_ingredients.push(V.line.toLowerCase());
+        snap(1,'addIngr',[15,16],'The ingredient is made lowercase and added. '+cd('recipe_ingredients')+' is now '+cd(py(V.recipe_ingredients))+'.','r',i);
+      }
+    }
+  });
+  snap(1,'more',5,'There are no more lines in the file, so the '+cd('for')+' loop ends.','r',-1);
+  if(V.current_recipe!==''){
+    snap(1,'after',17,'After the loop: is a recipe still being built? <b>Yes:</b> '+cd(py(V.current_recipe))+'. The file has no empty line after the last recipe, so it has not been saved yet.',null,-1);
+    V.recipes.push([V.current_recipe,V.recipe_ingredients]);
+    snap(1,'saveLast',18,'The last recipe is saved. Without these two lines it would be lost.',null,-1);
+  } else snap(1,'after',17,'After the loop: no recipe is being built, so there is nothing left to save.',null,-1);
+  snap(1,'done',[],'Step 1 is done: '+cd('recipes')+' holds '+V.recipes.length+' recipes, each a list '+cd('[name, ingredients]')+'.',null,-1);
+
+  V.fridge_ingredients=[];
+  snap(2,'fstart',20,'A new empty list '+cd('fridge_ingredients')+' will hold everything in the fridge.',null,-1);
+  const fl=splitLines(fT);
+  fl.forEach((raw,i)=>{
+    V.line=raw;
+    snap(2,'fmore',[21,22],'Read line '+(i+1)+' of the fridge file: '+cd(py(raw))+'.','f',i);
+    V.line=raw.trim().toLowerCase();
+    snap(2,'fstrip',23,cd('.strip().lower()')+' cleans it to '+cd(py(V.line))+'. Now it can match the lowercase ingredients in the recipes.','f',i);
+    if(V.line!==''){
+      snap(2,'fempty',24,'Is the line non-empty? <b>Yes.</b>','f',i);
+      V.fridge_ingredients.push(V.line);
+      snap(2,'fadd',25,cd(py(V.line))+' is added to '+cd('fridge_ingredients')+'.','f',i);
+    } else snap(2,'fempty',24,'Is the line non-empty? <b>No,</b> it is empty, so it is skipped.','f',i);
+  });
+  snap(2,'fmore',22,'No more lines in the fridge file. The loop ends.','f',-1);
+  snap(2,'fdone',[],'Step 2 is done: the fridge holds '+V.fridge_ingredients.length+' ingredients.',null,-1);
+
+  V.cookable=[];
+  snap(3,'cstart',27,'An empty list '+cd('cookable')+' will collect the names of meals we can make.',null,-1);
+  V.recipes.forEach(r=>{
+    V.recipe=r;
+    snap(3,'rmore',28,'Next recipe: '+cd(py(r[0]))+'.',null,-1);
+    V.recipe_name=r[0];V.recipe_ingredient=r[1];V.can_cook=true;
+    snap(3,'setup',[29,30,31],'Take the recipe apart into its name and its ingredient list. To start, we <b>assume</b> we can cook it: '+cd('can_cook = True')+'.',null,-1);
+    r[1].forEach(ing=>{
+      V.ingredient=ing;
+      snap(3,'imore',32,'Check the next ingredient: '+cd(py(ing))+'.',null,-1);
+      const ok=V.fridge_ingredients.includes(ing);
+      snap(3,'inFridge',33,'Is '+cd(py(ing))+' in '+cd('fridge_ingredients')+'? '+(ok?'<b>Yes,</b> so nothing changes.':'<b>No!</b>'),null,-1);
+      if(!ok){V.can_cook=false;snap(3,'setFalse',34,'One missing ingredient is enough: '+cd('can_cook = False')+'. It stays False for the rest of this recipe.',null,-1);}
+    });
+    snap(3,'imore',32,'All ingredients of '+cd(py(r[0]))+' have been checked.',null,-1);
+    if(V.can_cook){
+      snap(3,'canCook',35,cd('can_cook')+' is still <b>True</b>: every ingredient was found.',null,-1);
+      V.cookable.push(r[0]);
+      snap(3,'append',36,cd(py(r[0]))+' is added to '+cd('cookable')+'.',null,-1);
+    } else snap(3,'canCook',35,cd('can_cook')+' is <b>False</b>, so this recipe is skipped.',null,-1);
+  });
+  snap(3,'rmore',28,'No more recipes. The loop ends.',null,-1);
+  out.push(HEAD);
+  snap(3,'print',38,'Print the heading line once.',null,-1);
+  V.cookable.forEach(m=>{V.meal=m;out.push(m);snap(3,'print',[39,40],'Print '+cd(py(m))+' on its own line.',null,-1);});
+  snap(3,'end',[],V.cookable.length?'Finished! You can cook '+V.cookable.length+' meal'+(V.cookable.length>1?'s':'')+'.':'Finished. No recipe can be cooked with this fridge.',null,-1);
+  return T;
+}
+
+const FC={
+1:{h:720,title:'Step 1: read the recipes',
+ n:[['start','t',280,30,240,40,'create empty variables'],['more','d',280,105,200,56,'Another line?'],['strip','b',280,180,200,40,'line = line.strip()'],['empty','d',280,255,180,56,'line == ""?'],
+ ['hasName','d',120,340,200,56,'current_recipe != ""?'],['noName','d',430,340,200,56,'current_recipe == ""?'],['save','b',120,425,160,44,'save recipe, reset'],
+ ['setName','b',300,425,170,44,'current_recipe = line'],['addIngr','b',490,425,150,44,'add line.lower()'],['after','d',280,535,210,56,'current_recipe != ""?'],
+ ['saveLast','b',280,615,200,40,'save last recipe'],['done','t',280,690,180,36,'recipes ready']],
+ e:[['M280 50 V77',1],['M280 133 V160',1],['M280 200 V227',1],['M190 255 H120 V312',1],['M370 255 H430 V312',1],['M120 368 V403',1],['M20 340 H12',0],
+ ['M330 340 H300 V403',1],['M430 368 V386 H490 V403',1],['M120 447 V470 M300 447 V470 M490 447 V470',0],['M490 470 H12 V105 H176',1],
+ ['M380 105 H572 V535 H389',1],['M280 563 V593',1],['M280 635 V670',1],['M175 535 H90 V690 H186',1]],
+ l:[[288,150,'yes'],[150,247,'yes'],[385,247,'no'],[128,390,'yes'],[14,330,'no'],[304,332,'yes'],[448,380,'no'],[392,97,'no'],[400,527,'after the loop'],[288,582,'yes'],[140,527,'no']]},
+2:{h:410,title:'Step 2: read the fridge',
+ n:[['fstart','t',290,30,240,40,'fridge_ingredients = []'],['fmore','d',290,105,200,56,'Another line?'],['fstrip','b',290,185,260,40,'line = line.strip().lower()'],
+ ['fempty','d',290,265,180,56,'line != ""?'],['fadd','b',290,345,220,40,'append to fridge list'],['fdone','t',490,265,140,36,'fridge ready']],
+ e:[['M290 50 V77',1],['M290 133 V165',1],['M290 205 V237',1],['M290 293 V325',1],['M180 345 H40 V105 H186',1],['M200 265 H40',0],['M390 105 H490 V243',1]],
+ l:[[298,152,'yes'],[298,312,'yes'],[150,257,'no'],[400,97,'no']]},
+3:{h:700,title:'Step 3: check the recipes and print',
+ n:[['cstart','t',290,28,180,36,'cookable = []'],['rmore','d',290,95,210,54,'Another recipe?'],['setup','b',290,165,290,40,'unpack; can_cook = True'],
+ ['imore','d',290,240,230,54,'Another ingredient?'],['inFridge','d',290,325,180,54,'in fridge?'],['setFalse','b',290,405,180,40,'can_cook = False'],
+ ['canCook','d',290,480,180,54,'can_cook?'],['append','b',290,550,210,40,'add name to cookable'],['print','b',290,660,240,40,'print heading + meals']],
+ e:[['M290 46 V68',1],['M290 122 V145',1],['M290 185 V213',1],['M290 267 V298',1],['M290 352 V385',1],['M380 325 H450 V240 H409',1],['M380 405 H470 V240',0],
+ ['M175 240 H60 V480 H196',1],['M290 507 V530',1],['M185 550 H30',0],['M380 480 H520 V605 H30',0],['M30 605 V95 H181',1],['M395 95 H560 V660 H414',1]],
+ l:[[298,138,'yes'],[298,283,'yes'],[298,372,'no'],[388,317,'yes'],[120,232,'no'],[298,522,'yes'],[392,472,'no'],[405,87,'no']]}
+};
+const ALIAS={end:'print'};
+
+function drawFC(ph){
+  const f=FC[ph];
+  const nodes=f.n.map(([id,t,x,y,w,h,lab])=>{
+    const shape=t==='d'?`<polygon points="${x-w/2},${y} ${x},${y-h/2} ${x+w/2},${y} ${x},${y+h/2}"/>`:`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${t==='t'?h/2:6}"/>`;
+    return `<g class="n ${t}" data-id="${id}">${shape}<text x="${x}" y="${y}">${esc(lab)}</text></g>`;}).join('');
+  const edges=f.e.map(([d,a])=>`<path class="e" d="${d}"${a?' marker-end="url(#ah)"':''}/>`).join('');
+  const labs=f.l.map(([x,y,t])=>`<text class="lb" x="${x}" y="${y}">${t}</text>`).join('');
+  document.getElementById('fc').innerHTML=`<svg viewBox="0 0 590 ${f.h}" role="img" aria-label="${esc(f.title)} flowchart"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" style="fill:var(--edge)"/></marker></defs>${edges}${labs}${nodes}</svg>`;
+  document.getElementById('fct').textContent=f.title;
+}
+
+const $=id=>document.getElementById(id);
+const codeEl=$('code');
+codeEl.innerHTML=CODE.map((c,i)=>`<div data-l="${i+1}"><span class="no">${i+1}</span><span>${esc(c)||' '}</span></div>`).join('');
+
+function drawFile(el,lines){
+  el.innerHTML=lines.length?lines.map((raw,i)=>{
+    const body=raw.replace(/\n$/,'');
+    const txt=body.trim()===''?`<span class="em">(empty line)</span>`:esc(body);
+    return `<div data-i="${i}"><span class="no">${i+1}</span><span>${txt}${raw.endsWith('\n')?'<span class="nl"> ↵</span>':''}</span></div>`;}).join(''):'<div><span class="em">(empty file)</span></div>';
+}
+
+let T=[],idx=0,timer=null,curPh=0,rLines=[],fLines=[];
+
+function scrollInto(box,el){
+  if(!el)return;
+  const top=el.offsetTop-box.offsetTop,b=top+el.offsetHeight;
+  if(top<box.scrollTop+20)box.scrollTop=Math.max(0,top-40);
+  else if(b>box.scrollTop+box.clientHeight-20)box.scrollTop=b-box.clientHeight+40;
+}
+
+function render(){
+  const s=T[idx],p=T[idx-1];
+  if(s.ph!==curPh){curPh=s.ph;drawFC(curPh);}
+  const nid=ALIAS[s.node]||s.node;
+  document.querySelectorAll('#fc .n').forEach(g=>g.classList.toggle('on',g.dataset.id===nid));
+  codeEl.querySelectorAll('div').forEach(d=>d.classList.toggle('on',s.ln.includes(+d.dataset.l)));
+  scrollInto(codeEl,codeEl.querySelector('.on'));
+  [['r',$('fr')],['f',$('ff')]].forEach(([k,el])=>{
+    el.classList.toggle('act',s.file===k);
+    el.querySelectorAll('div[data-i]').forEach(d=>d.classList.toggle('on',s.file===k&&+d.dataset.i===s.fl));
+    if(s.file===k)scrollInto(el,el.querySelector('.on'));
+  });
+  $('vars').innerHTML=Object.keys(s.vars).map(k=>{
+    const ch=!p||JSON.stringify(p.vars[k])!==JSON.stringify(s.vars[k]);
+    return `<tr class="${ch&&idx>0?'ch':''}"><td>${k}</td><td><pre>${esc(pyv(s.vars[k]))}</pre></td></tr>`;}).join('');
+  $('out').textContent=s.out.length?s.out.join('\n'):'(nothing printed yet)';
+  $('ex').innerHTML=s.text;
+  $('cnt').textContent=`Step ${idx+1} of ${T.length}`;
+  document.querySelectorAll('.ph').forEach(b=>b.classList.toggle('on',+b.dataset.p===s.ph));
+  $('back').disabled=idx===0;$('next').disabled=idx===T.length-1;
+}
+
+function go(i){idx=Math.max(0,Math.min(T.length-1,i));render();if(idx===T.length-1)stop();}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play';}
+function play(){
+  if(timer){stop();return;}
+  if(idx===T.length-1)idx=0;
+  $('play').textContent='Pause';
+  const ms=[1600,1100,700,400,180][$('spd').value-1];
+  timer=setInterval(()=>go(idx+1),ms);
+}
+
+function load(rT,fT){
+  stop();rLines=splitLines(rT);fLines=splitLines(fT);
+  drawFile($('fr'),rLines);drawFile($('ff'),fLines);
+  T=build(rT,fT);curPh=0;idx=0;render();
+}
+
+$('phs').innerHTML=[1,2,3].map(p=>`<button class="ph" data-p="${p}">${PH[p]}</button>`).join('');
+$('phs').addEventListener('click',e=>{const b=e.target.closest('.ph');if(b){stop();go(T.findIndex(s=>s.ph===+b.dataset.p));}});
+$('next').onclick=()=>{stop();go(idx+1);};
+$('back').onclick=()=>{stop();go(idx-1);};
+$('reset').onclick=()=>{stop();go(0);};
+$('play').onclick=play;
+$('spd').oninput=()=>{if(timer){stop();play();}};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'){e.preventDefault();stop();go(idx+1);}
+  else if(e.key==='ArrowLeft'){e.preventDefault();stop();go(idx-1);}
+  else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();play();}
+});
+$('tr').value=R0;$('tf').value=F0;
+$('apply').onclick=()=>{load($('tr').value,$('tf').value);window.scrollTo({top:0,behavior:'smooth'});};
+load(R0,F0);
+}
+</script>
+</body>
+</html>
